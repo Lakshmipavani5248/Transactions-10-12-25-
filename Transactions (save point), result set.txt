@@ -1,0 +1,144 @@
+---------SQL Table-------------
+
+
+CREATE TABLE student (
+    id INT PRIMARY KEY,
+    name VARCHAR(50),
+    marks INT
+);
+
+INSERT INTO student VALUES (1, 'Pavan', 88);
+INSERT INTO student VALUES (2, 'Dileep', 72);
+
+
+
+--------Topic : transactions (save point), result set----------
+
+
+
+import java.sql.*;
+import java.util.*;
+
+public class StudentTableTransaction {
+
+    public static void main(String[] args) {
+        String url = "jdbc:mysql://localhost:3306/testdb";  
+        String user = "root";
+        String pass = "password";
+
+        try (Connection con = DriverManager.getConnection(url, user, pass)) {
+
+            con.setAutoCommit(false);    
+
+            Statement st = con.createStatement();
+
+            -------- Inserting Valid Data ------------
+            st.executeUpdate("INSERT INTO student VALUES (3, 'Raju', 90)");
+            System.out.println("Inserted Raju");
+
+             -------- Save Point -----------------------
+            Savepoint sp = con.setSavepoint("After_Raju");
+            System.out.println("Savepoint Created...");
+
+             -------- Inserting Wrong Data -------------
+            try {
+                st.executeUpdate("INSERT INTO student VALUES (4, 'WrongData', -50)");
+                System.out.println("Inserted Wrong Data");
+            } catch (Exception e) {
+                System.out.println("Wrong insert caught, rollback to savepoint");
+                con.rollback(sp);   
+            }
+
+             -------- Commit Valid Data -----------------
+            con.commit();
+            System.out.println("Transaction committed successfully");
+
+             *********** Display Data ***********
+            displayTable(con);
+
+        } catch (Exception e) {
+            System.out.println("Error: " + e);
+        }
+    }
+
+     ************* Print Table Dynamically *************
+    static void displayTable(Connection con) throws Exception {
+
+        String query = "SELECT * FROM student";
+        PreparedStatement ps = con.prepareStatement(query);
+        ResultSet rs = ps.executeQuery();
+
+        ResultSetMetaData md = rs.getMetaData();
+        int colCount = md.getColumnCount();
+
+
+        int[] colWidth = new int[colCount];
+        String[] colNames = new String[colCount];
+
+        
+        for (int i = 0; i < colCount; i++) {
+            colNames[i] = md.getColumnName(i + 1);
+            colWidth[i] = colNames[i].length();
+        }
+
+
+        List<String[]> table = new ArrayList<>();
+        while (rs.next()) {
+            String[] row = new String[colCount];
+            for (int i = 0; i < colCount; i++) {
+                row[i] = rs.getString(i + 1);
+                if (row[i].length() > colWidth[i]) colWidth[i] = row[i].length();
+            }
+            table.add(row);
+        }
+
+        
+        printSeparator(colWidth);
+
+        
+        System.out.print("| ");
+        for (int i = 0; i < colCount; i++) {
+            System.out.print(pad(colNames[i], colWidth[i]) + " | ");
+        }
+        System.out.println();
+        printSeparator(colWidth);
+
+       
+        for (String[] row : table) {
+            System.out.print("| ");
+            for (int i = 0; i < colCount; i++) {
+                System.out.print(pad(row[i], colWidth[i]) + " | ");
+            }
+            System.out.println();
+        }
+
+
+        printSeparator(colWidth);
+    }
+
+    //-------------- Helper Methods --------------------
+    static String pad(String s, int width) {
+        StringBuilder sb = new StringBuilder(s);
+        while (sb.length() < width) sb.append(" ");
+        return sb.toString();
+    }
+
+    static void printSeparator(int[] width) {
+        System.out.print("+");
+        for (int w : width) {
+            for (int i = 0; i < w + 2; i++) System.out.print("-");
+            System.out.print("+");
+        }
+        System.out.println();
+    }
+}
+
+
+
+
+
+
+
+
+
+
